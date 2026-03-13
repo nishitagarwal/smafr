@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0e1a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>JARVIS</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0a0e1a;
+      --surface:    #111827;
+      --surface2:   #1a2235;
+      --border:     #1e3a5f;
+      --accent:     #00d4ff;
+      --accent-dim: rgba(0, 212, 255, 0.12);
+      --user-bg:    #0055ee;
+      --text:       #e2e8f0;
+      --muted:      #64748b;
+      --error:      #ef4444;
+      --green:      #22c55e;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────────────── */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    #header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 8px;
+    }
+
+    #logo {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    #logo-orb {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 38%, #00d4ff 0%, #0044cc 70%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 212, 255, 0.45);
+      flex-shrink: 0;
+    }
+
+    #logo-name {
+      font-weight: 700;
+      font-size: 17px;
+      color: var(--accent);
+      letter-spacing: 2.5px;
+    }
+
+    #header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #status {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    #dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--error);
+      transition: background 0.3s;
+    }
+    #dot.on { background: var(--green); box-shadow: 0 0 7px var(--green); animation: gpulse 2.5s infinite; }
+    @keyframes gpulse { 0%,100%{box-shadow:0 0 4px var(--green)} 50%{box-shadow:0 0 11px var(--green)} }
+
+    .hdr-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .hdr-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Chat area ───────────────────────────────────────────────────────── */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+      overscroll-behavior: contain;
+    }
+
+    #chat::-webkit-scrollbar { width: 3px; }
+    #chat::-webkit-scrollbar-track { background: transparent; }
+    #chat::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Welcome ─────────────────────────────────────────────────────────── */
+    #welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 32px 16px 16px;
+      gap: 6px;
+    }
+
+    #w-orb {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 38%, #00d4ff 0%, #0044cc 70%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 26px;
+      color: #fff;
+      margin-bottom: 14px;
+      box-shadow: 0 0 40px rgba(0, 212, 255, 0.35);
+      animation: orbglow 3.5s ease-in-out infinite;
+    }
+    @keyframes orbglow {
+      0%,100%{box-shadow:0 0 28px rgba(0,212,255,.3)}
+      50%{box-shadow:0 0 56px rgba(0,212,255,.6)}
+    }
+
+    #welcome h1 { font-size: 26px; color: var(--accent); letter-spacing: 3.5px; }
+    #welcome p { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+
+    .suggestions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      width: 100%;
+      max-width: 380px;
+    }
+
+    .sug {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 11px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sug:hover { border-color: var(--accent); background: var(--accent-dim); }
+    .sug .si { font-size: 17px; display: block; margin-bottom: 3px; }
+    .sug .st { font-size: 12px; color: var(--text); display: block; }
+    .sug .sl { font-size: 10px; color: var(--muted); display: block; margin-top: 2px; }
+
+    /* ── Messages ────────────────────────────────────────────────────────── */
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 86%;
+      animation: pop 0.18s ease;
+    }
+    @keyframes pop { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+    .msg.user  { align-self: flex-end; }
+    .msg.jarvis { align-self: flex-start; }
+
+    .bubble {
+      padding: 9px 13px;
+      border-radius: 16px;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .msg.user .bubble {
+      background: var(--user-bg);
+      color: #fff;
+      border-radius: 16px 16px 3px 16px;
+    }
+
+    .msg.jarvis .bubble {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 3px 16px 16px 16px;
+    }
+
+    /* Tool indicator pills */
+    .tools-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+
+    .tpill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      background: rgba(0, 212, 255, 0.09);
+      border: 1px solid rgba(0, 212, 255, 0.28);
+      border-radius: 20px;
+      font-size: 11px;
+      color: var(--accent);
+    }
+    .tpill.active { animation: tpulse 1.1s ease-in-out infinite; }
+    @keyframes tpulse { 0%,100%{opacity:.65} 50%{opacity:1} }
+    .tpill .tdot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--accent);
+      animation: dblink 0.9s ease-in-out infinite;
+    }
+    @keyframes dblink { 0%,100%{opacity:.25} 50%{opacity:1} }
+    .tpill.done .tdot { animation: none; opacity: 0.4; }
+    .tpill.done { opacity: 0.5; animation: none; }
+
+    /* Cursor */
+    .cur {
+      display: inline-block; width: 2px; height: 1em;
+      background: var(--accent); margin-left: 1px;
+      vertical-align: text-bottom;
+      animation: cblink 1s step-end infinite;
+    }
+    @keyframes cblink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* System messages */
+    .sysmsg {
+      align-self: center;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 3px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    /* ── Markdown rendering ───────────────────────────────────────────────── */
+    .bubble p { margin: 0 0 7px 0; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble h1,.bubble h2,.bubble h3 { color: var(--accent); margin: 9px 0 4px; }
+    .bubble h1 { font-size: 16px; }
+    .bubble h2 { font-size: 15px; }
+    .bubble h3 { font-size: 14px; }
+    .bubble code {
+      background: rgba(0,0,0,.35);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: 'SF Mono','Fira Code',monospace;
+      font-size: 13px;
+    }
+    .bubble pre {
+      background: rgba(0,0,0,.45);
+      padding: 10px 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 7px 0;
+      border-left: 2px solid var(--border);
+    }
+    .bubble pre code { background: none; padding: 0; font-size: 13px; }
+    .bubble ul,.bubble ol { padding-left: 18px; margin: 4px 0 7px; }
+    .bubble li { margin: 2px 0; }
+    .bubble strong { color: #fff; }
+    .bubble em { color: #cbd5e1; }
+    .bubble a { color: var(--accent); text-decoration: none; }
+    .bubble a:hover { text-decoration: underline; }
+    .bubble blockquote {
+      border-left: 3px solid var(--accent);
+      padding-left: 10px;
+      color: var(--muted);
+      margin: 5px 0;
+      font-style: italic;
+    }
+    .bubble hr { border: none; border-top: 1px solid var(--border); margin: 8px 0; }
+    .bubble table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+    .bubble th,.bubble td {
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      text-align: left;
+    }
+    .bubble th { background: var(--surface); color: var(--accent); }
+
+    /* ── Input area ──────────────────────────────────────────────────────── */
+    #input-area {
+      padding: 10px 12px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: flex-end;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    #textarea {
+      flex: 1;
+      min-height: 40px;
+      max-height: 110px;
+      padding: 10px 13px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      overflow-y: auto;
+      line-height: 1.45;
+      transition: border-color 0.2s;
+    }
+    #textarea:focus { border-color: var(--accent); }
+    #textarea::placeholder { color: var(--muted); }
+
+    .ibtn {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      color: var(--muted);
+    }
+
+    #mic-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+    #mic-btn:hover { border-color: var(--accent); color: var(--accent); }
+    #mic-btn.rec {
+      background: rgba(239,68,68,.12);
+      border-color: var(--error);
+      color: var(--error);
+      animation: recpulse 1.1s ease-in-out infinite;
+    }
+    @keyframes recpulse {
+      0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)}
+      50%{box-shadow:0 0 0 7px rgba(239,68,68,0)}
+    }
+
+    #send-btn {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    #send-btn:hover { background: #1ae0ff; }
+    #send-btn:disabled { background: var(--border); cursor: not-allowed; color: var(--muted); }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <div id="header">
+    <div id="logo">
+      <div id="logo-orb">J</div>
+      <span id="logo-name">JARVIS</span>
+    </div>
+    <div id="header-right">
+      <div id="status"><div id="dot"></div><span id="stxt">Connecting</span></div>
+      <button class="hdr-btn" onclick="clearChat()">Clear</button>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat">
+    <div id="welcome">
+      <div id="w-orb">J</div>
+      <h1>JARVIS</h1>
+      <p>Just A Rather Very Intelligent System</p>
+      <div class="suggestions">
+        <div class="sug" onclick="suggest(this)">
+          <span class="si">🌐</span>
+          <span class="st">What's happening in tech today?</span>
+          <span class="sl">Web Search</span>
+        </div>
+        <div class="sug" onclick="suggest(this)">
+          <span class="si">📊</span>
+          <span class="st">Analyze data for me</span>
+          <span class="sl">Code Execution</span>
+        </div>
+        <div class="sug" onclick="suggest(this)">
+          <span class="si">🤖</span>
+          <span class="st">What can you connect to?</span>
+          <span class="sl">Capabilities</span>
+        </div>
+        <div class="sug" onclick="suggest(this)">
+          <span class="si">⚡</span>
+          <span class="st">Help me automate something</span>
+          <span class="sl">Automation</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div id="input-area">
+    <button id="mic-btn" class="ibtn" onclick="toggleMic()" title="Voice input">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="23"/>
+        <line x1="8" y1="23" x2="16" y2="23"/>
+      </svg>
+    </button>
+    <textarea id="textarea" placeholder="Ask JARVIS anything…" rows="1"
+      onkeydown="onKey(event)" oninput="grow(this)"></textarea>
+    <button id="send-btn" class="ibtn" onclick="send()" title="Send" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="22" y1="2" x2="11" y2="13"/>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </svg>
+    </button>
+  </div>
+
+</div>
+
+<script>
+// ── Markdown renderer ────────────────────────────────────────────────────────
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function inlineRender(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+
+function renderMarkdown(md) {
+  const lines = md.split('\n');
+  let html = '';
+  let i = 0;
+  let listItems = [];
+  let listType = '';
+
+  function flushList() {
+    if (!listItems.length) return;
+    const tag = listType === 'ol' ? 'ol' : 'ul';
+    html += `<${tag}>${listItems.map(l => `<li>${l}</li>`).join('')}</${tag}>`;
+    listItems = [];
+    listType = '';
+  }
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Fenced code block
+    if (line.startsWith('```')) {
+      flushList();
+      const lang = line.slice(3).trim();
+      const code = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith('```')) {
+        code.push(lines[i]);
+        i++;
+      }
+      html += `<pre><code>${esc(code.join('\n'))}</code></pre>`;
+      i++; continue;
+    }
+
+    // HR
+    if (/^---+$/.test(line.trim())) { flushList(); html += '<hr>'; i++; continue; }
+
+    // Headings
+    const hm = line.match(/^(#{1,3})\s+(.+)/);
+    if (hm) {
+      flushList();
+      const lvl = hm[1].length;
+      html += `<h${lvl}>${inlineRender(hm[2])}</h${lvl}>`;
+      i++; continue;
+    }
+
+    // Blockquote
+    if (line.startsWith('> ')) {
+      flushList();
+      html += `<blockquote>${inlineRender(line.slice(2))}</blockquote>`;
+      i++; continue;
+    }
+
+    // Unordered list
+    const ulm = line.match(/^[\-\*\+] (.+)/);
+    if (ulm) {
+      if (listType && listType !== 'ul') flushList();
+      listType = 'ul';
+      listItems.push(inlineRender(ulm[1]));
+      i++; continue;
+    }
+
+    // Ordered list
+    const olm = line.match(/^\d+\. (.+)/);
+    if (olm) {
+      if (listType && listType !== 'ol') flushList();
+      listType = 'ol';
+      listItems.push(inlineRender(olm[1]));
+      i++; continue;
+    }
+
+    // Table (basic)
+    if (line.includes('|') && lines[i+1] && /^[\s|:\-]+$/.test(lines[i+1])) {
+      flushList();
+      const headers = line.split('|').filter(c => c.trim()).map(c => `<th>${inlineRender(c.trim())}</th>`);
+      let trows = `<thead><tr>${headers.join('')}</tr></thead><tbody>`;
+      i += 2;
+      while (i < lines.length && lines[i].includes('|')) {
+        const cells = lines[i].split('|').filter(c => c.trim()).map(c => `<td>${inlineRender(c.trim())}</td>`);
+        trows += `<tr>${cells.join('')}</tr>`;
+        i++;
+      }
+      html += `<table>${trows}</tbody></table>`;
+      continue;
+    }
+
+    // Blank line
+    if (line.trim() === '') {
+      flushList();
+      i++; continue;
+    }
+
+    // Normal paragraph
+    flushList();
+    html += `<p>${inlineRender(line)}</p>`;
+    i++;
+  }
+
+  flushList();
+  return html;
+}
+
+
+// ── WebSocket ────────────────────────────────────────────────────────────────
+
+const wsUrl = `ws://${location.host}/ws`;
+let ws = null;
+let streaming = false;
+let curBubble = null;
+let curToolsRow = null;
+let rawBuffer = '';
+let activeTools = new Set();
+
+function connect() {
+  ws = new WebSocket(wsUrl);
+  ws.onopen = () => setStatus(true);
+  ws.onclose = () => { setStatus(false); setTimeout(connect, 3000); };
+  ws.onerror = () => setStatus(false);
+  ws.onmessage = e => handle(JSON.parse(e.data));
+}
+
+function setStatus(online) {
+  document.getElementById('dot').className = online ? 'on' : '';
+  document.getElementById('stxt').textContent = online ? 'Online' : 'Reconnecting…';
+  document.getElementById('send-btn').disabled = !online || streaming;
+}
+
+function handle(d) {
+  switch (d.type) {
+    case 'system':
+      addSys(d.content);
+      break;
+
+    case 'tool_start':
+      ensureJarvis();
+      addTool(d.label || d.tool, d.icon || '🔧', true);
+      break;
+
+    case 'text':
+      ensureJarvis();
+      dimTools();
+      appendText(d.content);
+      break;
+
+    case 'done':
+      finalise();
+      streaming = false;
+      curBubble = null;
+      curToolsRow = null;
+      rawBuffer = '';
+      activeTools.clear();
+      document.getElementById('send-btn').disabled = false;
+      break;
+
+    case 'error':
+      finalise();
+      addSys('⚠ ' + d.content);
+      streaming = false;
+      curBubble = null;
+      document.getElementById('send-btn').disabled = false;
+      break;
+  }
+}
+
+function ensureJarvis() {
+  if (curBubble) return;
+  hideWelcome();
+  const msgDiv = document.createElement('div');
+  msgDiv.className = 'msg jarvis';
+
+  curToolsRow = document.createElement('div');
+  curToolsRow.className = 'tools-row';
+  msgDiv.appendChild(curToolsRow);
+
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  msgDiv.appendChild(b);
+
+  document.getElementById('chat').appendChild(msgDiv);
+  curBubble = b;
+  scrollDown();
+}
+
+function addTool(label, icon, active) {
+  if (activeTools.has(label)) return;
+  activeTools.add(label);
+  const pill = document.createElement('div');
+  pill.className = 'tpill' + (active ? ' active' : '');
+  pill.dataset.label = label;
+  pill.innerHTML = `<span class="tdot"></span>${icon} ${label}`;
+  curToolsRow.appendChild(pill);
+  scrollDown();
+}
+
+function dimTools() {
+  if (!curToolsRow) return;
+  curToolsRow.querySelectorAll('.tpill.active').forEach(p => {
+    p.classList.remove('active');
+    p.classList.add('done');
+  });
+}
+
+function appendText(chunk) {
+  rawBuffer += chunk;
+  // Show raw text while streaming (fast, no reparse on each chunk)
+  const cur = curBubble.querySelector('.cur');
+  if (cur) cur.remove();
+  curBubble.textContent = rawBuffer;
+  const c = document.createElement('span');
+  c.className = 'cur';
+  curBubble.appendChild(c);
+  scrollDown();
+}
+
+function finalise() {
+  if (!curBubble) return;
+  const cur = curBubble.querySelector('.cur');
+  if (cur) cur.remove();
+  if (rawBuffer) {
+    try { curBubble.innerHTML = renderMarkdown(rawBuffer); }
+    catch(_) { curBubble.textContent = rawBuffer; }
+  }
+  scrollDown();
+}
+
+function addSys(text) {
+  const d = document.createElement('div');
+  d.className = 'sysmsg';
+  d.textContent = text;
+  document.getElementById('chat').appendChild(d);
+  scrollDown();
+}
+
+function addUserBubble(text) {
+  hideWelcome();
+  const msgDiv = document.createElement('div');
+  msgDiv.className = 'msg user';
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = text;
+  msgDiv.appendChild(b);
+  document.getElementById('chat').appendChild(msgDiv);
+  scrollDown();
+}
+
+function hideWelcome() {
+  const w = document.getElementById('welcome');
+  if (w) w.style.display = 'none';
+}
+
+function scrollDown() {
+  const c = document.getElementById('chat');
+  c.scrollTop = c.scrollHeight;
+}
+
+
+// ── Input ────────────────────────────────────────────────────────────────────
+
+function send() {
+  if (!ws || ws.readyState !== WebSocket.OPEN || streaming) return;
+  const ta = document.getElementById('textarea');
+  const text = ta.value.trim();
+  if (!text) return;
+  ta.value = '';
+  grow(ta);
+  addUserBubble(text);
+  streaming = true;
+  document.getElementById('send-btn').disabled = true;
+  ws.send(JSON.stringify({ type: 'chat', content: text }));
+}
+
+function onKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+}
+
+function grow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 110) + 'px';
+}
+
+function clearChat() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'clear' }));
+  }
+  // Reset UI
+  const chat = document.getElementById('chat');
+  chat.innerHTML = '';
+  streaming = false;
+  curBubble = null;
+  curToolsRow = null;
+  rawBuffer = '';
+  activeTools.clear();
+  // Re-add welcome
+  const w = document.createElement('div');
+  w.id = 'welcome';
+  w.innerHTML = `
+    <div id="w-orb">J</div>
+    <h1>JARVIS</h1>
+    <p>Just A Rather Very Intelligent System</p>
+    <div class="suggestions">
+      <div class="sug" onclick="suggest(this)"><span class="si">🌐</span><span class="st">What's happening in tech today?</span><span class="sl">Web Search</span></div>
+      <div class="sug" onclick="suggest(this)"><span class="si">📊</span><span class="st">Analyze data for me</span><span class="sl">Code Execution</span></div>
+      <div class="sug" onclick="suggest(this)"><span class="si">🤖</span><span class="st">What can you connect to?</span><span class="sl">Capabilities</span></div>
+      <div class="sug" onclick="suggest(this)"><span class="si">⚡</span><span class="st">Help me automate something</span><span class="sl">Automation</span></div>
+    </div>`;
+  chat.appendChild(w);
+}
+
+function suggest(el) {
+  const text = el.querySelector('.st').textContent.trim();
+  const ta = document.getElementById('textarea');
+  ta.value = text;
+  grow(ta);
+  send();
+}
+
+
+// ── Voice input ───────────────────────────────────────────────────────────────
+
+let recognition = null;
+
+function toggleMic() {
+  const btn = document.getElementById('mic-btn');
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    alert('Voice input requires Chrome on Android or Safari on iOS.');
+    return;
+  }
+  if (recognition && btn.classList.contains('rec')) {
+    recognition.stop();
+    btn.classList.remove('rec');
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = 'en-US';
+  recognition.onresult = e => {
+    const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
+    document.getElementById('textarea').value = transcript;
+    grow(document.getElementById('textarea'));
+  };
+  recognition.onend = () => {
+    btn.classList.remove('rec');
+    if (document.getElementById('textarea').value.trim()) send();
+  };
+  recognition.onerror = () => btn.classList.remove('rec');
+  recognition.start();
+  btn.classList.add('rec');
+}
+
+
+// ── Start ─────────────────────────────────────────────────────────────────────
+connect();
+</script>
+</body>
+</html>
