@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leverage Log</title>
+    <style>
+      :root {
+        --bg: #f6f3ec;
+        --ink: #1d1d1b;
+        --muted: #6b6a66;
+        --accent: #b14e2a;
+        --line: #d9d4c6;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+      body {
+        font: 16px/1.55 Georgia, "Times New Roman", serif;
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+      header { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 22px; }
+      h1 { font-size: 28px; margin: 0 0 4px; font-weight: 600; }
+      h1 em { color: var(--accent); font-style: italic; }
+      .sub { color: var(--muted); font-size: 14px; }
+      textarea {
+        width: 100%;
+        min-height: 110px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fffdf7;
+        color: var(--ink);
+        font: 16px/1.5 Georgia, serif;
+        resize: vertical;
+      }
+      textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+      .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+      button {
+        font: 14px/1 system-ui, sans-serif;
+        padding: 10px 16px;
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: var(--bg);
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      button.secondary { background: transparent; color: var(--ink); }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      .hint { color: var(--muted); font-size: 13px; }
+      section { margin-top: 32px; }
+      h2 { font-size: 18px; margin: 0 0 10px; font-weight: 600; }
+      .log {
+        background: #fffdf7;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 14px 16px;
+        white-space: pre-wrap;
+        font: 14px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+        min-height: 60px;
+        max-height: 360px;
+        overflow: auto;
+      }
+      .log.empty { color: var(--muted); font-style: italic; }
+      .reflection {
+        background: #fffdf7;
+        border-left: 3px solid var(--accent);
+        padding: 14px 18px;
+        border-radius: 0 6px 6px 0;
+      }
+      .reflection h2, .reflection h3 { margin-top: 14px; }
+      .status { font-size: 13px; color: var(--muted); margin-left: 4px; }
+      .err { color: #a02020; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Leverage <em>Log</em></h1>
+      <div class="sub" id="dateline">today</div>
+    </header>
+
+    <section>
+      <h2>Log a thought</h2>
+      <textarea id="t" placeholder="What just happened? What did you do, learn, decide, build?"></textarea>
+      <div class="row">
+        <button id="save">Save thought</button>
+        <span class="status" id="savestatus"></span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Today's log</h2>
+      <div class="log empty" id="log">no thoughts yet today</div>
+    </section>
+
+    <section>
+      <h2>Process the day</h2>
+      <div class="row">
+        <button id="process" class="secondary">Reflect with Claude</button>
+        <span class="status" id="procstatus"></span>
+      </div>
+      <div class="reflection" id="reflection" style="display:none"></div>
+    </section>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      async function refresh() {
+        const r = await fetch("/api/today");
+        const j = await r.json();
+        $("dateline").textContent = j.date;
+        const log = $("log");
+        if (j.log && j.log.trim()) {
+          log.classList.remove("empty");
+          log.textContent = j.log;
+        } else {
+          log.classList.add("empty");
+          log.textContent = "no thoughts yet today";
+        }
+        return j.date;
+      }
+
+      async function save() {
+        const t = $("t").value.trim();
+        if (!t) return;
+        $("save").disabled = true;
+        $("savestatus").textContent = "saving…";
+        try {
+          const r = await fetch("/api/thought", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ text: t }),
+          });
+          if (!r.ok) throw new Error(await r.text());
+          $("t").value = "";
+          $("savestatus").textContent = "saved";
+          await refresh();
+        } catch (e) {
+          $("savestatus").innerHTML = '<span class="err">' + e.message + "</span>";
+        } finally {
+          $("save").disabled = false;
+          setTimeout(() => ($("savestatus").textContent = ""), 2000);
+        }
+      }
+
+      function renderReflection(md) {
+        // tiny markdown: headings, paragraphs, lists
+        const lines = md.split("\n");
+        let html = "";
+        let inList = false;
+        for (const line of lines) {
+          if (/^##\s/.test(line)) {
+            if (inList) { html += "</ul>"; inList = false; }
+            html += "<h3>" + escapeHtml(line.replace(/^##\s+/, "")) + "</h3>";
+          } else if (/^-\s/.test(line)) {
+            if (!inList) { html += "<ul>"; inList = true; }
+            html += "<li>" + escapeHtml(line.replace(/^-\s+/, "")) + "</li>";
+          } else if (line.trim() === "") {
+            if (inList) { html += "</ul>"; inList = false; }
+          } else {
+            if (inList) { html += "</ul>"; inList = false; }
+            html += "<p>" + escapeHtml(line) + "</p>";
+          }
+        }
+        if (inList) html += "</ul>";
+        return html;
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+      }
+
+      async function process() {
+        $("process").disabled = true;
+        $("procstatus").textContent = "thinking… (this can take 20-60s)";
+        $("reflection").style.display = "none";
+        try {
+          const day = await refresh();
+          const r = await fetch("/api/process/" + day, { method: "POST" });
+          if (!r.ok) throw new Error(await r.text());
+          const j = await r.json();
+          $("reflection").innerHTML = renderReflection(j.reflection);
+          $("reflection").style.display = "block";
+          $("procstatus").textContent = "";
+        } catch (e) {
+          $("procstatus").innerHTML = '<span class="err">' + e.message + "</span>";
+        } finally {
+          $("process").disabled = false;
+        }
+      }
+
+      $("save").addEventListener("click", save);
+      $("process").addEventListener("click", process);
+      $("t").addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") save();
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>
